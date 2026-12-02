@@ -34,6 +34,85 @@ function getRelatedBlogs(currentSlug) {
 }
 
 const SITE_URL = "https://www.tinydreamgames.com";
+function generateBlogSchema({ slug, data, cover }) {
+  const articleUrl = `${SITE_URL}/blog/${slug}`;
+  const imageUrl = cover.startsWith("http") ? cover : `${SITE_URL}${cover}`;
+
+  const graph = [
+    {
+      "@type": "BlogPosting",
+      "@id": `${articleUrl}#article`,
+      headline: data.title,
+      description: data.description,
+      image: [imageUrl],
+      datePublished: data.date,
+      dateModified: data.updated || data.date,
+      author: {
+        "@type": "Organization",
+        name: data.author || "Tiny Dream Games",
+        url: SITE_URL,
+      },
+      publisher: {
+        "@type": "Organization",
+        name: "Tiny Dream Games",
+        url: SITE_URL,
+        logo: {
+          "@type": "ImageObject",
+          url: `${SITE_URL}/tiny-dream-logo.png`,
+        },
+      },
+      mainEntityOfPage: {
+        "@type": "WebPage",
+        "@id": articleUrl,
+      },
+      mainEntity: undefined,
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${articleUrl}#breadcrumb`,
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "Home",
+          item: SITE_URL,
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "Blog",
+          item: `${SITE_URL}/blog`,
+        },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: data.title,
+          item: articleUrl,
+        },
+      ],
+    },
+  ];
+
+  if (Array.isArray(data.faqs) && data.faqs.length > 0) {
+    graph.push({
+      "@type": "FAQPage",
+      "@id": `${articleUrl}#faq`,
+      mainEntity: data.faqs.map((faq) => ({
+        "@type": "Question",
+        name: faq.question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: faq.answer,
+        },
+      })),
+    });
+  }
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": graph,
+  };
+}
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
@@ -189,11 +268,30 @@ export default async function BlogPost({ params }) {
       },
     },
   });
+const relatedBlogs = getRelatedBlogs(slug);
+  const cover = data.cover
+  ? data.cover.startsWith("http")
+    ? data.cover
+    : `${SITE_URL}${data.cover}`
+  : `${SITE_URL}/tiny-dream-logo.png`;
 
-  const relatedBlogs = getRelatedBlogs(slug);
+const blogSchema = generateBlogSchema({
+  slug,
+  data,
+  cover,
+});
+
+const schemaJson = JSON.stringify(blogSchema).replace(/</g, "\\u003c");
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: schemaJson,
+        }}
+      />
+
       <Navbar />
 
       <main className="min-h-screen bg-[#08090D] text-white">
